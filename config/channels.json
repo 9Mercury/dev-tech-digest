@@ -1,0 +1,13 @@
+{
+  "$comment": "Channels the digest tracks. Edit this file (even from the GitHub web UI) to add or remove a channel; the next scheduled run picks it up, no code change or redeploy needed. 'id' is optional: if it is missing or wrong, the fetcher resolves 'handle' through the YouTube Data API. The CHANNELS_JSON env var overrides this file.",
+  "channels": [
+    { "handle": "@Fireship", "id": "UCsBjURrPoezykLs9EqgamOA", "name": "Fireship" },
+    { "handle": "@aiexplained-official", "id": "UCNJ1Ymd5yFuUPtn21xtRbbw", "name": "AI Explained" },
+    { "handle": "@matthew_berman", "id": "UCawZsQWqfGSbCI5yjkdVkTA", "name": "Matthew Berman" },
+    { "handle": "@t3dotgg", "id": "UCbRP3c757lWg9M-U7TyEkXA", "name": "Theo - t3.gg" },
+    { "handle": "@GoogleDevelopers", "id": "UC_x5XG1OV2P6uZZ5FSM9Ttw", "name": "Google for Developers" },
+    { "handle": "@GitHub", "id": "UC7c3Kb6jYCRj4JOHHZTxKsQ", "name": "GitHub" },
+    { "handle": "@LangChain", "name": "LangChain" },
+    { "handle": "@ColeMedin", "name": "Cole Medin" }
+  ]
+}
