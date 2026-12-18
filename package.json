@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint src scripts",
     "ingest": "tsx --env-file-if-exists=.env scripts/ingest.ts",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "check": "tsx --env-file-if-exists=.env scripts/check-gemini.ts",

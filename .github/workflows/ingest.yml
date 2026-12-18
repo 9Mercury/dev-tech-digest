@@ -1,0 +1,38 @@
+# Scheduled fetch + summarize. Runs on GitHub's free runners (public repo = free minutes),
+# so long Gemini calls aren't limited by Vercel's serverless timeouts.
+name: Ingest videos
+
+on:
+  schedule:
+    # Every 3 hours at minute 17 (off the top of the hour, when GitHub's scheduler is busiest).
+    - cron: "17 */3 * * *"
+  workflow_dispatch: {} # "Run workflow" button for a manual refresh
+
+# Never run two ingests at once (they would race on the same pending videos).
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Fetch new videos and summarize them
+        run: npm run ingest
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          # Optional overrides, set as repository *variables* (not secrets):
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
+          CHANNELS_JSON: ${{ vars.CHANNELS_JSON }}
