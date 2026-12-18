@@ -10,7 +10,7 @@ const globalForDb = globalThis as unknown as { __sql?: Sql };
 export function sql(): Sql {
   if (!settings.databaseUrl) throw new Error("DATABASE_URL is not set");
   if (!globalForDb.__sql) {
-    globalForDb.__sql = postgres(settings.databaseUrl, {
+    globalForDb.__sql = postgres(cleanUrl(settings.databaseUrl), {
       max: 5,
       idle_timeout: 20,
       connect_timeout: 10,
@@ -19,6 +19,20 @@ export function sql(): Sql {
     });
   }
   return globalForDb.__sql;
+}
+
+/**
+ * Neon's copy-paste string ends with `channel_binding=require`. postgres.js forwards unknown URL
+ * params to the server as startup parameters, so we drop it; `sslmode=require` keeps TLS on.
+ */
+function cleanUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    u.searchParams.delete("channel_binding");
+    return u.toString();
+  } catch {
+    return raw;
+  }
 }
 
 export async function closeDb() {
