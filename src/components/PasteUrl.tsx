@@ -26,12 +26,20 @@ export function PasteUrl({ now }: { now: number }) {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.item) {
-        setState({ kind: "error", message: body.error ?? `The server answered with an error (${res.status}).` });
+        // The platform's own timeout page isn't JSON, so map the status to a readable message.
+        const fallback =
+          res.status === 504
+            ? "This video took too long to summarize. Long videos sometimes do when Gemini is busy. Try again in a minute."
+            : `Something went wrong on the server (error ${res.status}). Try again in a minute.`;
+        setState({ kind: "error", message: body.error ?? fallback });
       } else {
         setState({ kind: "done", item: body.item });
       }
     } catch {
-      setState({ kind: "error", message: "Couldn't reach the server. Check your connection and try again." });
+      setState({
+        kind: "error",
+        message: "The connection dropped before the summary arrived. Keep this tab open while it works, then try again.",
+      });
     }
   }
 
@@ -62,7 +70,7 @@ export function PasteUrl({ now }: { now: number }) {
       </form>
       <div aria-live="polite">
         {state.kind === "loading" && (
-          <p className="mt-2 text-sm text-muted">Gemini is watching the video. This usually takes 15–60 seconds.</p>
+          <p className="mt-2 text-sm text-muted">Gemini is watching the video. This usually takes 15–90 seconds; keep this tab open.</p>
         )}
         {state.kind === "error" && <p className="mt-2 text-sm text-ink">{state.message}</p>}
         {state.kind === "done" && (

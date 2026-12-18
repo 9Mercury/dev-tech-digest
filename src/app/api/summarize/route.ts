@@ -3,12 +3,30 @@ import { settings } from "@/lib/config";
 import * as db from "@/lib/db";
 import { toItem } from "@/lib/digest";
 import { errorMessage, fetchWithRetry } from "@/lib/http";
-import { QuotaExhaustedError } from "@/lib/llm/gemini";
+import { ModelBusyError, QuotaExhaustedError } from "@/lib/llm/gemini";
 import { summarizeVideo } from "@/lib/llm/summarize";
 import { getVideoDetails, parseVideoId, youtubeApiEnabled } from "@/lib/youtube/api";
 
-/** Video understanding can take up to a minute or two. */
-export const maxDuration = 120;
+/**
+ * Video understanding usually takes 15-90s but can run longer when Gemini is busy and we retry or
+ * switch models. 300s is the Vercel Hobby maximum (Fluid compute); we give up cleanly at 270s so the
+ * user gets a readable message instead of the platform's bare 504.
+ */
+export const maxDuration = 300;
+const SOFT_DEADLINE_MS = 270_000;
+
+class DeadlineError extends Error {
+  name = "DeadlineError";
+}
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      t = setTimeout(() => reject(new DeadlineError("deadline")), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -18,6 +36,7 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
  * never summarized twice, and requests are rate-limited per IP and per day to protect the free quota.
  */
 export async function POST(req: Request) {
+  const started = Date.now();
   let url = "";
   try {
     url = String((await req.json())?.url ?? "");
@@ -52,20 +71,29 @@ export async function POST(req: Request) {
     await db.logOnDemand(ipHash, id);
 
     const budget = settings.dailyVideoSecondsBudget - (await db.videoSecondsUsedToday());
-    const out = await summarizeVideo(
-      {
-        id,
-        title: row.title,
-        channel: row.channel_title,
-        description: row.description,
-        durationSeconds: row.duration_seconds,
-      },
-      { videoBudgetSeconds: Math.max(0, budget) },
+    const out = await withDeadline(
+      summarizeVideo(
+        {
+          id,
+          title: row.title,
+          channel: row.channel_title,
+          description: row.description,
+          durationSeconds: row.duration_seconds,
+        },
+        { videoBudgetSeconds: Math.max(0, budget) },
+      ),
+      SOFT_DEADLINE_MS - (Date.now() - started),
     );
     await db.saveSummary(id, out.summary, out.source, out.model);
     await db.recordUsage(out.model, { videoSeconds: out.videoSeconds, inputTokens: out.inputTokens, outputTokens: out.outputTokens });
     return Response.json({ item: toItem((await db.getVideo(id))!), cached: false });
   } catch (e) {
+    if (e instanceof DeadlineError) {
+      return fail(504, "This video is taking longer than usual to summarize (Gemini is busy or the video is long). Try again in a minute.");
+    }
+    if (e instanceof ModelBusyError) {
+      return fail(503, "Gemini is overloaded right now. Try again in a minute.");
+    }
     if (e instanceof QuotaExhaustedError) {
       return fail(503, "The free AI quota for today is used up, so new summaries are paused. It resets at midnight Pacific time.");
     }
