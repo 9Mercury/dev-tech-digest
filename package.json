@@ -11,7 +11,7 @@
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "check": "tsx --env-file-if-exists=.env scripts/check-gemini.ts",
     "simulate": "tsx --env-file-if-exists=.env scripts/simulate.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
