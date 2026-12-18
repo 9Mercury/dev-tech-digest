@@ -1,7 +1,7 @@
 import { loadChannels, settings, type ChannelConfig } from "../config";
 import * as db from "../db";
 import { errorMessage, sleep } from "../http";
-import { QuotaExhaustedError } from "../llm/gemini";
+import { ModelBusyError, QuotaExhaustedError } from "../llm/gemini";
 import { summarizeDay, summarizeVideo } from "../llm/summarize";
 import { getVideoDetails, isQuotaError, listRecentUploads, resolveHandle, youtubeApiEnabled } from "../youtube/api";
 import { fetchChannelFeed, type FeedVideo } from "../youtube/rss";
@@ -166,7 +166,10 @@ async function summarizePending(stats: IngestStats, errors: RunError[], log: (m:
     errors.push({ scope: "llm", message: "GEMINI_API_KEY is not set; videos stay pending" });
     return;
   }
+  // Earlier transient failures (Google overload, the empty-model-list bug) must not use up a video's attempts.
+  await db.resetTransientAttempts();
   const pending = await db.pendingVideos(settings.maxSummariesPerRun);
+  let busyInARow = 0;
   let budget = settings.dailyVideoSecondsBudget - (await db.videoSecondsUsedToday());
 
   for (let i = 0; i < pending.length; i++) {
@@ -191,6 +194,7 @@ async function summarizePending(stats: IngestStats, errors: RunError[], log: (m:
         outputTokens: out.outputTokens,
       });
       budget -= out.videoSeconds;
+      busyInARow = 0;
       stats.summarized++;
       if (out.source === "metadata") stats.summarized_from_metadata++;
       log(`  ✓ [${out.source}] ${v.title}`);
@@ -202,6 +206,18 @@ async function summarizePending(stats: IngestStats, errors: RunError[], log: (m:
         stats.quota_stopped = 1;
         log(`  ⏸ ${msg}`);
         break;
+      }
+      if (e instanceof ModelBusyError) {
+        // Google is overloaded: keep the video pending without counting an attempt.
+        await db.noteTransientError(v.id, msg);
+        stats.summary_failures++;
+        log(`  ⏳ ${v.title}: ${msg}`);
+        if (++busyInARow >= 3) {
+          errors.push({ scope: "llm", message: "Gemini is overloaded right now; remaining videos wait for the next run." });
+          break;
+        }
+        if (i < pending.length - 1) await sleep(settings.llmDelayMs * 2);
+        continue;
       }
       stats.summary_failures++;
       await db.recordFailure(v.id, msg, lastChance ? "failed" : "pending");

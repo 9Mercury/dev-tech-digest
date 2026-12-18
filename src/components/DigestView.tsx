@@ -203,7 +203,9 @@ function StatusBar({ data, now }: { data: Ok; now: number }) {
             {pending} {pending === 1 ? "summary" : "summaries"} queued
           </span>
         )}
-        {lastRun?.status === "running" && <span>Fetching new videos now</span>}
+        {lastRun?.status === "running" && now - new Date(lastRun.startedAt).getTime() < 30 * 60_000 && (
+          <span>Fetching new videos now</span>
+        )}
       </p>
       {stale && (
         <p className="mt-2 text-ink" role="status">

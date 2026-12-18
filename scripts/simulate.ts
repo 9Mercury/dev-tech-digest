@@ -104,6 +104,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (geminiCalls > QUOTA_AFTER) {
       return json({ error: { code: 429, message: "Quota exceeded for metric: generate_content_free_tier_requests, limit: GenerateRequestsPerDayPerProjectPerModel-FreeTier" } }, 429);
     }
+    // Google overload on the primary model for one video: must fall through to the next model.
+    if (url.pathname.includes("gemini-flash-latest") && text.includes("Bun 2.0")) {
+      return json({ error: { code: 503, message: "This model is currently experiencing high demand." } }, 503);
+    }
     if (video && video.fileData.fileUri.includes("bbbbbbbbbb2")) {
       return json({ error: { code: 400, message: "The video is private or unavailable." } }, 400);
     }
@@ -150,6 +154,7 @@ async function main() {
     problems.push("short was not skipped");
   if (rows.find((r) => r.id === "aaaaaaaaaa5")) problems.push("video outside lookback was ingested");
   if (s1.channels_failed !== 1) problems.push("broken channel was not reported");
+  if (rows.find((r) => r.id === "bbbbbbbbbb1")?.status !== "summarized") problems.push("busy model did not fall back to the next model");
   console.log(problems.length ? `\nFAILED:\n- ${problems.join("\n- ")}` : "\nAll simulation checks passed.");
   if (problems.length) process.exitCode = 1;
 }

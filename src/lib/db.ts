@@ -208,6 +208,19 @@ export async function recordFailure(id: string, error: string, finalStatus: "pen
     WHERE id = ${id}`;
 }
 
+/** Transient (Google-side) failure: remember the message for the UI but don't count an attempt. */
+export async function noteTransientError(id: string, error: string) {
+  await sql()`UPDATE videos SET last_error = ${error.slice(0, 500)} WHERE id = ${id}`;
+}
+
+/** Give back attempts that were used up by transient errors rather than by the video itself. */
+export async function resetTransientAttempts() {
+  await sql()`
+    UPDATE videos SET attempts = 0
+    WHERE status = 'pending' AND attempts > 0
+      AND (last_error ~ 'HTTP 5[0-9][0-9]|high demand|busy' OR last_error = 'undefined')`;
+}
+
 export async function updateVideoDetails(
   id: string,
   d: { description?: string; duration_seconds?: number | null; status?: "pending" | "skipped"; last_error?: string | null },

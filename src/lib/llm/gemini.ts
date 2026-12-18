@@ -16,6 +16,10 @@ export class QuotaExhaustedError extends Error {
 export class VideoInputError extends Error {
   name = "VideoInputError";
 }
+/** Google-side overload or outage (500/503/504): transient, not the video's fault. Try another model. */
+export class ModelBusyError extends Error {
+  name = "ModelBusyError";
+}
 /** Model id unknown or retired for this key. */
 export class ModelNotFoundError extends Error {
   name = "ModelNotFoundError";
@@ -91,6 +95,7 @@ export async function generate(req: GenerateRequest): Promise<GenerateResult> {
       }
       throw new QuotaExhaustedError(`Gemini quota exhausted for ${req.model}${perDay ? " (daily limit)" : ""}`);
     }
+    if (status >= 500) throw new ModelBusyError(`Gemini ${req.model} is busy (HTTP ${status}): ${shortApiMessage(text)}`);
     if (status === 404) throw new ModelNotFoundError(`Model ${req.model} is not available for this key`);
     if (status === 400 && req.parts.some((p) => "fileData" in p)) {
       throw new VideoInputError(`Gemini could not process the video: ${shortApiMessage(text)}`);

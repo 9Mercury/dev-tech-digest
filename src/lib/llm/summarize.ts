@@ -2,6 +2,7 @@ import { settings } from "../config";
 import { DailyDigestSchema, SummarySchema, type DailyDigest, type Summary, type SummarySource } from "../types";
 import {
   BadOutputError,
+  ModelBusyError,
   ModelNotFoundError,
   QuotaExhaustedError,
   VideoInputError,
@@ -129,13 +130,16 @@ async function withModels(fn: (model: string) => Promise<GenerateResult>): Promi
       return await fn(model);
     } catch (e) {
       lastErr = e;
-      if (e instanceof ModelNotFoundError || e instanceof QuotaExhaustedError) continue;
+      if (e instanceof ModelNotFoundError || e instanceof QuotaExhaustedError || e instanceof ModelBusyError) continue;
       throw e;
     }
   }
   if (lastErr === undefined) throw new Error("No Gemini models configured (GEMINI_MODELS)");
   if (lastErr instanceof QuotaExhaustedError) {
     throw new QuotaExhaustedError(`All Gemini models are out of quota (${models.join(", ")})`);
+  }
+  if (lastErr instanceof ModelBusyError) {
+    throw new ModelBusyError(`All Gemini models are busy right now (${models.join(", ")}): ${lastErr.message}`);
   }
   throw lastErr;
 }
