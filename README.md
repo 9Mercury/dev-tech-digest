@@ -1,6 +1,6 @@
 # Dev Tech Digest
 
-**Live app:** _add Vercel URL_ · **Repo:** _add GitHub URL_
+**Live app:** https://dev-tech-digest.vercel.app · **Repo:** https://github.com/9Mercury/dev-tech-digest
 
 ## Overview
 
@@ -99,6 +99,7 @@ src/app/, src/components/ UI and /api/summarize
 | **Gemini rate limit (per minute)** | 7s pause between calls and at most 12 summaries per run. On a 429 with a short `retryDelay`, wait and retry once. |
 | **Gemini daily quota exhausted** | The run stops calling the LLM and the remaining videos stay `pending` (no attempt counted). The page shows "N summaries queued", and they're picked up next run or after the midnight-Pacific reset. |
 | **Model retired / not available for the key** | Falls through to the next model in `GEMINI_MODELS`. |
+| **Gemini overloaded (HTTP 503 "high demand")** | Falls through to the next model. If every model is busy, the video stays pending **without using an attempt**, and after 3 busy videos in a row the run stops calling the LLM. |
 | **Video can't be processed** (private, region-locked, too long, processing error) | Retried once without custom fps, then summarized from title + description. The item is labelled "From description only". |
 | **Videos without captions** | Not a problem: Gemini listens to the audio itself. |
 | **Bad LLM output** (invalid JSON, fails validation) | Logged on the video and retried next run. The last attempt uses the description. After `MAX_ATTEMPTS` the card says it couldn't be summarized and still links to the video. |
@@ -111,6 +112,17 @@ src/app/, src/components/ UI and /api/summarize
 | **Job killed mid-run** | Runs stuck in `running` for over an hour are closed as failed on the next run. |
 
 These paths are tested offline by `npm run simulate`, which fakes YouTube and Gemini: a 500 feed, a 400 private video, invalid JSON and a daily-quota 429. It asserts dedupe, fallbacks and the hallucination filter. CI runs it on every push.
+
+### What actually happened in production
+
+These came up during the first real runs, and each one changed the code:
+
+1. **Gemini free tier returned 503 "model is currently experiencing high demand"** for most of the second run. The first version treated that like a broken video: no fallback model, and it used up the video's attempts, which would have pushed videos into description-only summaries. Now 5xx is a separate "busy" error that falls through to `flash-lite` and never counts against the video. Attempts already lost to it are given back. In the next run, 10 of 12 videos were summarized from the video itself and 2 waited.
+2. **Unset GitHub Actions variables arrive as empty strings, not undefined.** `GEMINI_MODELS ?? default` gave an empty model list, so every summary failed with the message "undefined". The fix is `||` with an explicit default, and `errorMessage()` now never returns "undefined".
+3. **Neon's connection string ends with `channel_binding=require`.** postgres.js forwards unknown URL parameters to the server, so the code strips it (`sslmode=require` keeps TLS).
+4. **CI failed on a fresh checkout** because `LayoutProps` comes from types that Next generates. `typecheck` now runs `next typegen` first.
+
+Throughput note: with up to 12 videos per run at 30–90s of video processing each, a run takes 10–16 minutes. That's well inside the 30-minute job limit, and a backlog of ~30 videos clears in 2–3 scheduled runs.
 
 ## Local setup
 
