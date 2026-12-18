@@ -85,6 +85,7 @@ export async function resolveHandle(handle: string): Promise<{ id: string; title
 export async function listRecentUploads(channelId: string): Promise<FeedVideo[]> {
   const playlistId = "UU" + channelId.slice(2);
   const data = await call("playlistItems", { part: "snippet,contentDetails", playlistId, maxResults: "15" });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped external payload
   return (data.items ?? []).map((item: Record<string, any>) => {
     const sn = item.snippet ?? {};
     const id = item.contentDetails?.videoId ?? sn.resourceId?.videoId;

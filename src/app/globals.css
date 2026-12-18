@@ -1,26 +1,65 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --paper: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #161b26;
+  --muted: #586174;
+  --rule: #d9dde4;
+  --focus: #2f5bea;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* One colour per topic. It is the only decoration on the page, so it has to carry meaning. */
+  --t-ai-models: #4338ca;
+  --t-ai-coding-tools: #0f766e;
+  --t-mcp: #b45309;
+  --t-frameworks: #9d174d;
+  --t-dev-tools: #1d4ed8;
+  --t-other: #6b7280;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #12151c;
+    --surface: #191d26;
+    --ink: #e8eaef;
+    --muted: #9aa3b5;
+    --rule: #2b313d;
+    --focus: #8aa4ff;
+    --t-ai-models: #a5b4fc;
+    --t-ai-coding-tools: #5eead4;
+    --t-mcp: #fbbf24;
+    --t-frameworks: #f9a8d4;
+    --t-dev-tools: #93c5fd;
+    --t-other: #9ca3af;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

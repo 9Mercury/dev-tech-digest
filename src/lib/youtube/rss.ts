@@ -31,6 +31,7 @@ export function parseFeed(xml: string): FeedVideo[] {
   const feed = doc?.feed;
   if (!feed) throw new Error("RSS response was not an Atom feed");
   const entries = feed.entry ? (Array.isArray(feed.entry) ? feed.entry : [feed.entry]) : [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped external payload
   return entries.map((e: Record<string, any>) => {
     const group = e["media:group"] ?? {};
     const link = Array.isArray(e.link) ? e.link[0] : e.link;

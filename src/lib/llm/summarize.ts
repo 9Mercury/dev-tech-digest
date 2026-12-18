@@ -7,7 +7,6 @@ import {
   VideoInputError,
   generate,
   type GenerateResult,
-  type Part,
 } from "./gemini";
 import {
   DAILY_RESPONSE_SCHEMA,
