@@ -147,10 +147,18 @@ Offline, with no API keys: `npm run simulate -- --reset` (against a local Postgr
 
 ## AI tools used
 
-_Write this section yourself, honestly. A starting point:_
+**Claude (Anthropic)** was the only AI tool I used. I worked with it as a pair programmer, and here is how:
 
-- **Claude (Anthropic):** pair-programmed the implementation with me. It helped choose the architecture, wrote most of the first-draft code, built the offline simulation and drafted this README, which I then edited. I reviewed the code, made the product decisions (channels, topics, what goes on a card), set up the accounts and deployment, and tested it against the real APIs.
-- _Add anything else you used (Cursor, Copilot, ChatGPT…) and what for._
+- **Planning.** I gave Claude the brief and asked it to break down everything we needed to build. It asked me questions about the setup first (which stack and hosting, which accounts I had), and we chose Next.js on Vercel with Postgres and a GitHub Actions scheduler.
+- **Choosing services.** Claude suggested the APIs we'd need. I asked whether each one was free or paid and how they worked (for example, whether my existing Gemini key could also be used for YouTube, and why separate keys are better). Then I created the accounts and keys myself:
+  - **Neon** (neon.tech): free Postgres database
+  - **Google AI Studio**: Gemini API key (free tier) for the summaries
+  - **Google Cloud Console**: YouTube Data API v3 key, used for video details like duration and full description. New videos themselves are discovered through each channel's free RSS feed.
+- **Code.** Claude wrote the first draft of the code and delivered it as git bundles, which I pushed to this repo from my machine. I set up the secrets in GitHub Actions and the environment variables in Vercel, deployed the app, and ran the scheduled job.
+- **Debugging in production.** The first real runs failed, and we went back and forth fixing it. I ran the jobs and sent Claude the logs and screenshots; Claude found the causes and changed the code. The biggest issue was Gemini's free tier returning "high demand" (503) errors. The fix: if one model is busy the app falls back to a second model, and a busy Google never counts as a failure of the video itself (details in "What actually happened in production").
+- **README.** Claude drafted the README from the code we built. I reviewed and edited it and wrote this section myself.
+
+**Tech stack in one line:** YouTube RSS + YouTube Data API v3 → GitHub Actions (every 3h) → Gemini (watches each video, returns a structured summary) → Neon Postgres → Next.js page on Vercel.
 
 ## Assumptions
 
