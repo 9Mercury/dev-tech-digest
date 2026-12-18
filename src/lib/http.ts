@@ -39,6 +39,6 @@ export async function fetchWithRetry(
 }
 
 export function errorMessage(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  return String(e);
+  if (e instanceof Error) return e.message || e.name;
+  return e === undefined ? "unknown error" : String(e);
 }

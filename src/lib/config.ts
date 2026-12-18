@@ -41,10 +41,12 @@ export const settings = {
   },
   /** Tried in order; on "model not found" or a hard quota error we fall through to the next. */
   get geminiModels(): string[] {
-    return (process.env.GEMINI_MODELS ?? "gemini-flash-latest,gemini-flash-lite-latest")
+    // `||` not `??`: GitHub Actions passes unset repository variables as empty strings.
+    const list = (process.env.GEMINI_MODELS || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    return list.length ? list : ["gemini-flash-latest", "gemini-flash-lite-latest"];
   },
   /** Only videos newer than this are ingested (keeps the first run from backfilling months). */
   lookbackDays: int("LOOKBACK_DAYS", 7),

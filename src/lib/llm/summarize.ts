@@ -133,6 +133,7 @@ async function withModels(fn: (model: string) => Promise<GenerateResult>): Promi
       throw e;
     }
   }
+  if (lastErr === undefined) throw new Error("No Gemini models configured (GEMINI_MODELS)");
   if (lastErr instanceof QuotaExhaustedError) {
     throw new QuotaExhaustedError(`All Gemini models are out of quota (${models.join(", ")})`);
   }
